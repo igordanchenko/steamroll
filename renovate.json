@@ -1,4 +1,18 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>igordanchenko/renovate:lib"]
+  "extends": ["github>igordanchenko/renovate:lib"],
+  "packageRules": [
+    {
+      "description": "Node.js and npm versions for development are upgraded manually",
+      "matchDepTypes": ["devEngines.runtime", "devEngines.packageManager"],
+      "enabled": false
+    },
+    {
+      "description": "CI tests with the minimum supported Node.js version, which is upgraded manually",
+      "matchFileNames": [".github/workflows/ci.yml"],
+      "matchPackageNames": ["actions/node-versions"],
+      "matchDepTypes": ["uses-with"],
+      "enabled": false
+    }
+  ]
 }
