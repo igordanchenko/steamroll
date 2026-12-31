@@ -1,0 +1,56 @@
+name: Release
+
+on:
+  push:
+    branches: [main, next]
+
+permissions:
+  issues: write
+  contents: write
+  id-token: write
+  pull-requests: write
+
+concurrency:
+  group: ${{ github.workflow }}
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  release:
+    name: Release
+    needs: [ci]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Audit signatures
+        uses: igordanchenko/actions/audit-signatures@cf3464e153e558b95b599cb569f8de868d379782 # v1.6.2
+
+      - name: Prune package.json
+        uses: igordanchenko/actions/prune-package-json@cf3464e153e558b95b599cb569f8de868d379782 # v1.6.2
+
+      - name: Release
+        uses: igordanchenko/actions/semantic-release@cf3464e153e558b95b599cb569f8de868d379782 # v1.6.2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
