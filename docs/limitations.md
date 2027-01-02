@@ -105,6 +105,8 @@ The build succeeds without a warning in these cases, so keep them in mind:
 - Client-only APIs, such as `useState`, are not reported in files without
   `"use client"`.
 - A path alias with the name of an installed package is taken for the package.
+- Imports from packages are not adjusted. With `"moduleResolution": "Bundler"`,
+  some compile but fail in Node, such as `lodash/debounce` without `.js`.
 - A file that is only imported for its types is still printed with its code, so
   users load the packages that the code imports.
 - An interface that a `declare module` block extends becomes a public type of

@@ -125,6 +125,8 @@ share.
   one `.js` and one `.d.ts` file.
 - Code that several entries use goes into shared chunks, named after their
   source folder or file.
+- Relative imports always have the `.js` extension that `NodeNext` requires,
+  even if the source leaves it out.
 - `"use client"` directives are kept. Client and server code never share a
   chunk.
 - Comments are kept in `.d.ts` and removed from `.js`, except for licenses

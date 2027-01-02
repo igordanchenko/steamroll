@@ -17,6 +17,9 @@ import {
   writeFiles,
 } from "./utils.ts";
 
+/** Compiler options that allow imports without extensions. */
+const BUNDLER = { module: "ESNext", moduleResolution: "Bundler" };
+
 /** Compiler options for libraries that use the types of Node, which are installed here and not in the library. */
 const NODE_TYPES = { types: ["node"], typeRoots: [path.join(TYPESCRIPT, "../@types")] };
 
@@ -222,6 +225,55 @@ test("inferred types from a chunk that is not imported have relative paths", asy
   }
 });
 
+test("paths without extensions get them in the output", async (t) => {
+  const make = "export interface Shape { a: number } export function make(): Shape { return { a: 1 }; }";
+
+  await t.test("in imports and inferred types", async () => {
+    const { root, outDir } = createLibrary(
+      {
+        "src/index.ts": 'import { make } from "./shapes"; export const one = make();',
+        "src/plugin.ts": 'export { make } from "./shapes/make";',
+        "src/shapes/index.ts": 'export { make } from "./make";',
+        "src/shapes/make.ts": make,
+        "user.ts": `import { one } from "./dist/index.js";
+          import { make } from "./dist/plugin.js";
+          export const a: number = one.a + make().a;
+          // @ts-expect-error would pass if the type were lost
+          export const b: string = one;`,
+      },
+      BUNDLER,
+    );
+    await build({ root });
+
+    assert.match(readOutput(outDir, "index.d.ts"), /import\("\.\/shapes\/make\.js"\)\.Shape/);
+    assert.match(readOutput(outDir, "plugin.js"), /from "\.\/shapes\/make\.js"/);
+    assert.deepEqual((await importOutput(outDir)).one, { a: 1 });
+    assertUserCompiles(root);
+  });
+
+  await t.test("in declare module", async () => {
+    const { root, outDir } = createLibrary(
+      {
+        "src/index.ts": 'export { make } from "./shapes";',
+        "src/plugin.ts": `import { make } from "./shapes";
+          declare module "./shapes" { interface Shape { zoom?: number } }
+          export const plugin = () => make().zoom;`,
+        "src/shapes.ts": make,
+        "user.ts": `import "./dist/plugin.js";
+          import { make } from "./dist/index.js";
+          export const zoom: number | undefined = make().zoom;
+          // @ts-expect-error would pass if the type were lost
+          export const nope = make().nope;`,
+      },
+      BUNDLER,
+    );
+    await build({ root });
+
+    assert.match(readOutput(outDir, "plugin.d.ts"), /declare module "\.\/shapes\.js"/);
+    assertUserCompiles(root);
+  });
+});
+
 test("compiler options can come from another file", async () => {
   const { root, outDir } = createLibrary({
     "src/index.ts": "/** Doc for a. */\nexport const a = (b?: { c: number }) => b?.c;",
@@ -277,7 +329,7 @@ test("declarations written by hand", async (t) => {
             "src/index.ts": use.replaceAll("./types.js", source),
             "src/types.d.ts": types,
           },
-          source === "./types" ? { module: "ESNext", moduleResolution: "Bundler" } : {},
+          source === "./types" ? BUNDLER : {},
         );
         await build({ root });
         assert.match(readOutput(outDir, "index.d.ts"), /interface T \{/);
